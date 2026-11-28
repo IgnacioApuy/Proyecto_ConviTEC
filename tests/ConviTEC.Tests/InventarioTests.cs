@@ -20,7 +20,6 @@ public class InventarioTests
         return inventario;
     }
 
-    // ----------------------------------------------------------- Catálogo y existencias
 
     [Fact]
     public void InventarioVacio_Consultas_DevuelvenCeroONulo()
@@ -137,7 +136,7 @@ public class InventarioTests
         Assert.Equal(0, inventario.Disponibilidad("P1"));
     }
 
-    // ----------------------------------------------------------- Reservas
+    //Reservas
 
     [Fact]
     public void Reservar_RebajaLaDisponibilidadPeroNoLasExistencias()
@@ -230,9 +229,9 @@ public class InventarioTests
 
         Assert.False(inventario.TieneReservas("PED-1"));
         Assert.True(inventario.TieneReservas("PED-2"));
-        Assert.Equal(9, inventario.Disponibilidad("P1")); // solo queda la reserva de PED-2
+        Assert.Equal(9, inventario.Disponibilidad("P1")); 
         Assert.Equal(5, inventario.Disponibilidad("P2"));
-        Assert.Equal(10, inventario.Existencias("P1"));   // las existencias no se tocan
+        Assert.Equal(10, inventario.Existencias("P1"));   
     }
 
     [Fact]
@@ -272,7 +271,7 @@ public class InventarioTests
 
         Assert.False(inventario.Confirmar("PED-9"));
         Assert.True(inventario.Confirmar("PED-1"));
-        Assert.False(inventario.Confirmar("PED-1")); // la segunda vez ya no hay nada que descontar
+        Assert.False(inventario.Confirmar("PED-1")); 
 
         Assert.Equal(7, inventario.Existencias("P1"));
     }
@@ -326,7 +325,7 @@ public class InventarioTests
         Assert.Equal(0, inventario.Reservado("P1"));
     }
 
-    // ----------------------------------------------------------- Consulta "Inventario local"
+    //
 
     [Fact]
     public void ObtenerLineas_DevuelveProductoExistenciasYReservado_OrdenadoPorCodigo()
@@ -346,7 +345,6 @@ public class InventarioTests
         Assert.Equal(3, lineas[1].Disponible);
     }
 
-    // ----------------------------------------------------------- Persistencia
 
     [Fact]
     public void SerializarYReconstruir_ConservaCatalogoExistenciasYReservas()
@@ -366,8 +364,6 @@ public class InventarioTests
         Assert.Equal(3, copia.Reservado("P1"));
         Assert.Equal(7, copia.Disponibilidad("P1"));
         Assert.True(copia.TieneReservas("PED-1"));
-
-        // La copia debe funcionar igual que el original.
         Assert.True(copia.Confirmar("PED-1"));
         Assert.Equal(7, copia.Existencias("P1"));
     }
