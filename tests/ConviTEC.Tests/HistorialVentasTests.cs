@@ -48,7 +48,7 @@ public class HistorialVentasTests
         Assert.False(historial.Registrar(V("PED-1", precio: 9999m)));
 
         Assert.Equal(1, historial.Cantidad);
-        Assert.Equal(2000m, historial.IngresosTotales()); // se conservó la primera
+        Assert.Equal(2000m, historial.IngresosTotales()); 
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public class HistorialVentasTests
     public void IngresosTotales_SumaLosMontosDeTodasLasVentas()
     {
         var historial = new HistorialVentas("ALA");
-        historial.Registrar(V("PED-1", precio: 1000m, cantidad: 2)); // 2000
-        historial.Registrar(V("PED-2", precio: 500m, cantidad: 3));  // 1500
+        historial.Registrar(V("PED-1", precio: 1000m, cantidad: 2)); 
+        historial.Registrar(V("PED-2", precio: 500m, cantidad: 3));  
 
         Assert.Equal(3500m, historial.IngresosTotales());
     }
@@ -94,12 +94,10 @@ public class HistorialVentasTests
     {
         var historial = new HistorialVentas("ALA");
 
-        Parallel.For(0, 200, i => historial.Registrar(V($"PED-{i % 100}"))); // cada id se intenta dos veces
+        Parallel.For(0, 200, i => historial.Registrar(V($"PED-{i % 100}"))); 
 
         Assert.Equal(100, historial.Cantidad);
     }
-
-    // ----------------------------------------------------------- Persistencia
 
     [Fact]
     public void SerializarYReconstruir_ConservaTodosLosDatosDeLasVentas()
@@ -123,8 +121,8 @@ public class HistorialVentasTests
         Assert.Equal(2500m, v.MontoTotal);
         Assert.Equal(2, v.ObtenerDetalles().Length);
         Assert.Equal("Pan", v.ObtenerDetalles()[1].NombreProducto);
-        Assert.Equal("PED-1", copia.ObtenerHistorial()[0].IdPedido); // mismo orden
-        Assert.False(copia.Registrar(V("PED-1")));                   // el índice por pedido también se reconstruyó
+        Assert.Equal("PED-1", copia.ObtenerHistorial()[0].IdPedido); 
+        Assert.False(copia.Registrar(V("PED-1")));                   
     }
 
     [Fact]
