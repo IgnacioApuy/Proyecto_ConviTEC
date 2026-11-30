@@ -181,6 +181,18 @@ public class RutasTests
         Assert.Equal(ahora.Date.AddDays(diasDespues), proxima.Date);
     }
 
+    [Theory]
+    [InlineData(11, 0, true)]
+    [InlineData(15, 0, true)]
+    [InlineData(11, 1, false)]
+    [InlineData(15, 1, false)]
+    public void HorarioSalidas_ValidaSoloLasDosSalidasProgramadas(int hora, int minuto, bool esSalida)
+    {
+        var fechaHora = new DateTime(2026, 11, 30, hora, minuto, 0);
+
+        Assert.Equal(esSalida, HorarioSalidas.EsHoraDeSalida(fechaHora));
+    }
+
     private static string BuscarArchivoRutas()
     {
         DirectoryInfo? directorio = new(AppContext.BaseDirectory);
