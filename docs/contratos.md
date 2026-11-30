@@ -56,6 +56,18 @@ ubicación. El resultado contiene las paradas y el tiempo total; cada entrega
 planificada incluye su tiempo acumulado de traslado. Si un destino pendiente es
 inalcanzable desde la ubicación actual, lanza `InvalidOperationException`.
 
+### Datos de la red
+
+La red se carga al iniciar desde `data/rutas.json`. El arreglo `vertices` define
+las ubicaciones y, por tanto, el tamaño de la matriz; cada objeto de `rutas`
+contiene `origen`, `destino` y `tiempoMinutos`. Las conexiones son no dirigidas,
+así que cada ruta se refleja en ambas direcciones de la matriz. Los tiempos deben
+ser positivos, los extremos deben existir en `vertices` y una conexión no puede
+repetirse invirtiendo origen y destino. Un cero en la matriz representa ausencia
+de conexión directa. Se rechazan con `InvalidDataException` el JSON mal formado,
+las propiedades requeridas ausentes o con tipo incorrecto, los vértices vacíos o
+duplicados y las rutas hacia el mismo vértice.
+
 ## IMensajeria (propuesta)
 
 ```csharp
