@@ -2,6 +2,9 @@ using ConviTEC.Core.Configuracion;
 using ConviTEC.Core.Persistencia;
 using Microsoft.Extensions.FileProviders;
 using ConviTEC.Api.Endpoints;
+using ConviTEC.Api.Simulacion;
+using ConviTEC.Core.Inventarios;
+using ConviTEC.Core.Modelo;
 
 string raiz;
 ConfigSede config;
@@ -18,7 +21,8 @@ catch (Exception ex) when (ex is ArgumentException or IOException or InvalidData
     return 1;
 }
 
-string carpetaDatos = Path.GetFullPath(Path.Combine(raiz, config.CarpetaDatos));
+string carpetaDatos = Environment.GetEnvironmentVariable("CONVITEC_DATOS")
+    ?? Path.GetFullPath(Path.Combine(raiz, config.CarpetaDatos));
 Directory.CreateDirectory(carpetaDatos);
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,10 +33,20 @@ var persistencia = new ServicioPersistencia(gestorArchivos);
 builder.Services.AddSingleton(gestorArchivos);
 builder.Services.AddSingleton(persistencia);
 
+var sedeLocal = new Sede(config.Codigo, config.Nombre, config.Nombre);
+var catalogoGlobal = new CatalogoGlobal(persistencia);
+var inventario = new Inventario(sedeLocal, persistencia);
+var historialVentas = new HistorialVentas(config.Codigo, persistencia);
+
+builder.Services.AddSingleton(catalogoGlobal);
+builder.Services.AddSingleton(inventario);
+builder.Services.AddSingleton(historialVentas);
+
 var app = builder.Build();
 
-// Aquí cada rol registra sus módulos, en orden de dependencia (primero catálogo, luego inventario, etc.):
-// persistencia.Registrar(inventario);
+persistencia.Registrar(catalogoGlobal);
+persistencia.Registrar(inventario);
+persistencia.Registrar(historialVentas);
 
 try
 {
@@ -51,6 +65,14 @@ catch (InvalidDataException ex)
     return 1;
 }
 
+if (inventario.CantidadProductos == 0)
+    Siembra.SembrarInventario(inventario, config.Nombre);
+if (historialVentas.Cantidad == 0)
+    Siembra.SembrarVentas(historialVentas, config.Codigo);
+
+// El catálogo global siempre refleja el inventario propio de la sede.
+catalogoGlobal.AplicarSincronizacion(config.Codigo, inventario.ObtenerLineas());
+
 // Red de seguridad: guarda todo al apagar la sede.
 app.Lifetime.ApplicationStopping.Register(() => persistencia.GuardarTodo());
 
@@ -65,6 +87,7 @@ app.MapGet("/api/sede", () => Results.Ok(new
     nombre = config.Nombre,
     puerto = config.Puerto
 }));
+app.MapEndpointsReales(config);
 app.MapEndpointsSimulados(config);
 
 Console.WriteLine($"Sede {config.Nombre} ({config.Codigo}) en http://localhost:{config.Puerto}");
