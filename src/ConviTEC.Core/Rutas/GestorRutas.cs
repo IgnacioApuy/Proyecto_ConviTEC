@@ -48,6 +48,11 @@ public sealed class GestorRutas : IGestorRutas
     public ResultadoRecorrido PlanificarRecorrido(string origen, EntregaPendiente[] entregas)
     {
         ArgumentNullException.ThrowIfNull(entregas);
+        if (entregas.Length == 0)
+        {
+            _ = CalcularRuta(origen, origen);
+            return new ResultadoRecorrido(Array.Empty<ParadaEntrega>(), 0);
+        }
 
         var pendientes = new bool[entregas.Length];
         var destinos = new string[entregas.Length];

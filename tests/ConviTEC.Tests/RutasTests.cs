@@ -155,6 +155,15 @@ public class RutasTests
         Assert.Equal(0, resultado.TiempoTotalMinutos);
     }
 
+    [Fact]
+    public void PlanificarRecorrido_SinPendientesRechazaOrigenInexistente()
+    {
+        var gestor = new GestorRutas(Grafo.CargarJson("""{"vertices":[],"rutas":[]}"""));
+
+        Assert.Throws<ArgumentException>(() =>
+            gestor.PlanificarRecorrido("Alajuela", Array.Empty<EntregaPendiente>()));
+    }
+
     [Theory]
     [InlineData(10, 59, 11, 0, 0)]
     [InlineData(11, 0, 11, 0, 0)]
