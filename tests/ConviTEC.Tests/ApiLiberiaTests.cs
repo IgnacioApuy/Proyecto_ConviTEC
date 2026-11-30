@@ -42,4 +42,15 @@ public class ApiLiberiaTests : IClassFixture<ApiLiberia>
         JsonElement cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(cuerpo.GetProperty("aceptado").GetBoolean());
     }
+
+    [Fact]
+    public async Task SiguienteEntrega_NoPlanificaPedidosDeOtrosComponentes()
+    {
+        HttpResponseMessage respuesta = await _cliente.PostAsync("/api/entregas/siguiente", null);
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        JsonElement cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(cuerpo.GetProperty("hayPendientes").GetBoolean());
+        Assert.Contains("alcanzables", cuerpo.GetProperty("mensaje").GetString());
+    }
 }
