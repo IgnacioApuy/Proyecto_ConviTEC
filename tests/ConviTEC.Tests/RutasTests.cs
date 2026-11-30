@@ -84,6 +84,32 @@ public class RutasTests
     }
 
     [Fact]
+    public void CargarJson_RechazaVerticesDuplicadosSinDistinguirMayusculasNiEspacios()
+    {
+        const string json = """{"vertices":["Alajuela"," alajuela "],"rutas":[]}""";
+
+        Assert.Throws<InvalidDataException>(() => Grafo.CargarJson(json));
+    }
+
+    [Fact]
+    public void Dijkstra_RechazaTiempoMinimoQueExcedeElRangoDeEnteros()
+    {
+        Grafo grafo = Grafo.CargarJson("""
+            {
+              "vertices": ["A", "B", "C"],
+              "rutas": [
+                { "origen": "A", "destino": "B", "tiempoMinutos": 2147483647 },
+                { "origen": "B", "destino": "C", "tiempoMinutos": 1 }
+              ]
+            }
+            """);
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            grafo.CalcularRuta("A", "C"));
+        Assert.Contains("excede", error.Message);
+    }
+
+    [Fact]
     public void Constructor_RechazaMatrizNoSimetrica()
     {
         Assert.Throws<ArgumentException>(() => new Grafo(
@@ -142,6 +168,19 @@ public class RutasTests
 
         Assert.Contains("Alajuela", error.Message);
         Assert.Contains("Liberia", error.Message);
+    }
+
+    [Fact]
+    public void PlanificarRecorrido_RechazaIdsDuplicadosSinDistinguirMayusculas()
+    {
+        GestorRutas gestor = GestorRutas.Cargar(BuscarArchivoRutas());
+
+        Assert.Throws<ArgumentException>(() =>
+            gestor.PlanificarRecorrido("Alajuela", new[]
+            {
+                new EntregaPendiente("PED-1", "Heredia"),
+                new EntregaPendiente("ped-1", "Cartago")
+            }));
     }
 
     [Fact]
