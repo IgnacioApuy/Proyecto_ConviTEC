@@ -56,11 +56,13 @@ Sin cuerpo. Respuesta:
   "destino": "Heredia",
   "tiempoMinutos": 20,
   "ruta": ["Alajuela", "Heredia"],
-  "pedidos": ["PED-004"]
+  "pedidos": ["PED-004"],
+  "proximaSalida": "2026-11-30T15:00:00-06:00"
 }
 ```
 
 Si no hay entregas pendientes: `{ "hayPendientes": false, "mensaje": "..." }`.
+La ruta se calcula con el grafo de `data/rutas.json`; `proximaSalida` corresponde a la siguiente salida diaria de las 11:00 a. m. o 3:00 p. m.
 
 ## Notas
 

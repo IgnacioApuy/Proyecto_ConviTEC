@@ -37,6 +37,8 @@ public sealed class GestorRutas : IGestorRutas
     public ResultadoRuta CalcularRuta(string origen, string destino) =>
         _grafo.CalcularRuta(origen, destino);
 
+    public string[] ObtenerDestinos() => _grafo.ObtenerVertices();
+
     public bool EsAlcanzable(string origen, string destino) =>
         CalcularRuta(origen, destino).TiempoMinutos >= 0;
 

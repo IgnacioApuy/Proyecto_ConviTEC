@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ConviTEC.Core.Rutas;
 
 namespace ConviTEC.Tests;
 
@@ -202,6 +203,15 @@ public class ApiContratoTests : IClassFixture<ApiAlajuela>
         }
 
         ExigeCampos(cuerpo, "ubicacionActual", "destino", "tiempoMinutos", "ruta", "pedidos");
+
+        Assert.Equal("Heredia", cuerpo.GetProperty("destino").GetString());
+        Assert.Equal(20, cuerpo.GetProperty("tiempoMinutos").GetInt32());
+        Assert.Equal(new[] { "Alajuela", "Heredia" },
+            JsonSerializer.Deserialize<string[]>(cuerpo.GetProperty("ruta").GetRawText()));
+        Assert.Equal(new[] { "PED-004" },
+            JsonSerializer.Deserialize<string[]>(cuerpo.GetProperty("pedidos").GetRawText()));
+        Assert.True(HorarioSalidas.EsHoraDeSalida(
+            cuerpo.GetProperty("proximaSalida").GetDateTime()));
 
         JsonElement ruta = cuerpo.GetProperty("ruta");
         int ultimo = ruta.GetArrayLength() - 1;
