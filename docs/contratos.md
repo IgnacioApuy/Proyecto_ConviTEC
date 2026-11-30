@@ -36,12 +36,25 @@ void Liberar(string idPedido);                                    // libera toda
 void Confirmar(string idPedido);                                  // descuenta las reservas del pedido
 ```
 
-## IGestorRutas (propuesta)
+## IGestorRutas (implementado)
 
 ```csharp
+string[] ObtenerDestinos();
 bool EsAlcanzable(string origen, string destino);
-int TiempoMinimo(string origen, string destino);                  // minutos; -1 si es inalcanzable
+int TiempoMinimo(string origen, string destino);                   // minutos; -1 si es inalcanzable
+ResultadoRuta CalcularRuta(string origen, string destino);
+ResultadoRecorrido PlanificarRecorrido(string origen, EntregaPendiente[] entregas);
 ```
+
+`CalcularRuta` devuelve el origen, destino, tiempo mínimo y camino. Si no existe un
+camino, el tiempo es `-1` y el camino está vacío. Los vértices desconocidos se
+rechazan con `ArgumentException`.
+
+`PlanificarRecorrido` elige el destino pendiente más cercano, agrupa en una parada
+los pedidos con el mismo destino y vuelve a calcular las rutas desde cada nueva
+ubicación. El resultado contiene las paradas y el tiempo total; cada entrega
+planificada incluye su tiempo acumulado de traslado. Si un destino pendiente es
+inalcanzable desde la ubicación actual, lanza `InvalidOperationException`.
 
 ## IMensajeria (propuesta)
 
