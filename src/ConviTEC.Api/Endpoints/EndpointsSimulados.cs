@@ -1,5 +1,7 @@
 using ConviTEC.Api.Simulacion;
 using ConviTEC.Core.Configuracion;
+using ConviTEC.Core.Contratos;
+using ConviTEC.Core.Rutas;
 
 namespace ConviTEC.Api.Endpoints;
 
@@ -21,13 +23,14 @@ public static class EndpointsSimulados
         // ---- Consultas ----
         app.MapGet("/api/pedidos", () => Results.Ok(DatosSimulados.Pedidos));
         app.MapGet("/api/pedidos/pendientes", () => Results.Ok(DatosSimulados.PorEstado("Confirmado")));
-                app.MapGet("/api/destinos", () => Results.Ok(DatosSimulados.Destinos));
+        app.MapGet("/api/destinos", (IGestorRutas rutas) => Results.Ok(rutas.ObtenerDestinos()));
         app.MapGet("/api/estadisticas/peores-pedidos", () => Results.Ok(PeoresPedidos()));
 
         // ---- Operaciones ----
-        app.MapPost("/api/pedidos", (SolicitudPedido? solicitud) => RealizarPedido(config, solicitud));
+        app.MapPost("/api/pedidos", (SolicitudPedido? solicitud, IGestorRutas rutas) =>
+            RealizarPedido(config, solicitud, rutas));
         app.MapGet("/api/entregas/pendientes", () => Results.Ok(DatosSimulados.PorEstado("Confirmado")));
-        app.MapPost("/api/entregas/siguiente", () => SiguienteEntrega(config));
+        app.MapPost("/api/entregas/siguiente", (IGestorRutas rutas) => SiguienteEntrega(config, rutas));
     }
 
     private static object[] ConstruirVentas(string nombreSede)
@@ -149,7 +152,7 @@ public static class EndpointsSimulados
         return resultado;
     }
 
-    private static IResult RealizarPedido(ConfigSede config, SolicitudPedido? solicitud)
+    private static IResult RealizarPedido(ConfigSede config, SolicitudPedido? solicitud, IGestorRutas rutas)
     {
         string? error = Validar(solicitud);
         if (error != null)
@@ -174,12 +177,12 @@ public static class EndpointsSimulados
         }
 
         // 2. Ruta hacia el destino. Guanacaste es un componente aislado del grafo.
-        string? destino = BuscarDestino(solicitud.Destino!.Trim());
+        string? destino = BuscarDestino(rutas.ObtenerDestinos(), solicitud.Destino!.Trim());
         if (destino == null)
             return Rechazo($"El destino '{solicitud.Destino.Trim()}' no existe en la red de distribución.");
 
-        if (EsGuanacaste(config.Nombre) != EsGuanacaste(destino))
-            return Rechazo($"No existe ruta desde {config.Nombre} hasta {destino}: Guanacaste es un componente aislado.");
+        if (!rutas.EsAlcanzable(config.Nombre, destino))
+            return Rechazo($"No existe ruta desde '{config.Nombre}' hasta '{destino}'.");
 
         int numero = Interlocked.Increment(ref _contadorPedidos);
         string idPedido = $"PED-{numero:000}";
@@ -224,35 +227,58 @@ public static class EndpointsSimulados
         return null;
     }
 
-    private static string? BuscarDestino(string nombre)
+    private static string? BuscarDestino(string[] destinos, string nombre)
     {
-        for (int i = 0; i < DatosSimulados.Destinos.Length; i++)
+        for (int i = 0; i < destinos.Length; i++)
         {
-            if (string.Equals(DatosSimulados.Destinos[i], nombre, StringComparison.OrdinalIgnoreCase))
-                return DatosSimulados.Destinos[i];
+            if (string.Equals(destinos[i], nombre, StringComparison.OrdinalIgnoreCase))
+                return destinos[i];
         }
         return null;
     }
 
-    private static bool EsGuanacaste(string ubicacion) =>
-        ubicacion == "Liberia" || ubicacion == "Cañas";
-
-    // Simulado: devuelve siempre el primer pedido confirmado y no cambia el estado.
-    private static IResult SiguienteEntrega(ConfigSede config)
+    private static IResult SiguienteEntrega(ConfigSede config, IGestorRutas rutas)
     {
         PedidoSim[] pendientes = DatosSimulados.PorEstado("Confirmado");
         if (pendientes.Length == 0)
             return Results.Ok(new { hayPendientes = false, mensaje = "No hay entregas pendientes." });
 
-        PedidoSim primero = pendientes[0];
+        int cantidadAlcanzable = 0;
+        for (int i = 0; i < pendientes.Length; i++)
+        {
+            if (rutas.EsAlcanzable(config.Nombre, pendientes[i].Destino))
+                cantidadAlcanzable++;
+        }
+
+        if (cantidadAlcanzable == 0)
+            return Results.Ok(new
+            {
+                hayPendientes = false,
+                mensaje = "No hay entregas pendientes alcanzables desde esta sede."
+            });
+
+        var entregas = new EntregaPendiente[cantidadAlcanzable];
+        int posicion = 0;
+        for (int i = 0; i < pendientes.Length; i++)
+        {
+            if (rutas.EsAlcanzable(config.Nombre, pendientes[i].Destino))
+                entregas[posicion++] = new EntregaPendiente(pendientes[i].Id, pendientes[i].Destino);
+        }
+
+        ResultadoRecorrido recorrido = rutas.PlanificarRecorrido(config.Nombre, entregas);
+        if (recorrido.Paradas.Length == 0)
+            return Results.Ok(new { hayPendientes = false, mensaje = "No hay entregas pendientes alcanzables desde esta sede." });
+
+        ParadaEntrega siguiente = recorrido.Paradas[0];
         return Results.Ok(new
         {
             hayPendientes = true,
             ubicacionActual = config.Nombre,
-            destino = primero.Destino,
-            tiempoMinutos = 20,
-            ruta = new[] { config.Nombre, primero.Destino },
-            pedidos = new[] { primero.Id }
+            destino = siguiente.Destino,
+            tiempoMinutos = siguiente.TiempoMinutos,
+            ruta = siguiente.Ruta,
+            pedidos = siguiente.Pedidos,
+            proximaSalida = HorarioSalidas.ProximaSalida(DateTime.Now)
         });
     }
 }

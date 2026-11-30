@@ -1,0 +1,34 @@
+{
+  "vertices": [
+    "Liberia",
+    "Cañas",
+    "Puntarenas",
+    "Orotina",
+    "Alajuela",
+    "San José",
+    "Heredia",
+    "Cartago",
+    "Paraíso",
+    "Turrialba",
+    "Guápiles",
+    "Siquirres",
+    "Limón"
+  ],
+  "rutas": [
+    { "origen": "Liberia", "destino": "Cañas", "tiempoMinutos": 65 },
+    { "origen": "Puntarenas", "destino": "Orotina", "tiempoMinutos": 45 },
+    { "origen": "Puntarenas", "destino": "Alajuela", "tiempoMinutos": 80 },
+    { "origen": "Orotina", "destino": "Alajuela", "tiempoMinutos": 55 },
+    { "origen": "Alajuela", "destino": "San José", "tiempoMinutos": 35 },
+    { "origen": "Alajuela", "destino": "Heredia", "tiempoMinutos": 20 },
+    { "origen": "San José", "destino": "Heredia", "tiempoMinutos": 20 },
+    { "origen": "San José", "destino": "Cartago", "tiempoMinutos": 45 },
+    { "origen": "Cartago", "destino": "Paraíso", "tiempoMinutos": 15 },
+    { "origen": "Paraíso", "destino": "Turrialba", "tiempoMinutos": 45 },
+    { "origen": "San José", "destino": "Guápiles", "tiempoMinutos": 70 },
+    { "origen": "Guápiles", "destino": "Siquirres", "tiempoMinutos": 55 },
+    { "origen": "Siquirres", "destino": "Limón", "tiempoMinutos": 65 },
+    { "origen": "Turrialba", "destino": "Limón", "tiempoMinutos": 75 },
+    { "origen": "Guápiles", "destino": "Turrialba", "tiempoMinutos": 80 }
+  ]
+}
