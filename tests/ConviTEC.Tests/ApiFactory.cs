@@ -13,22 +13,38 @@ public abstract class ApiFactory : WebApplicationFactory<Program>
     // dos fábricas creadas en paralelo no se pisen.
     private static readonly object Candado = new();
 
-    protected ApiFactory(string sede)
+    private readonly string _carpetaDatos =
+    Path.Combine(Path.GetTempPath(), "convitec-tests-" + Guid.NewGuid().ToString("N"));
+
+protected ApiFactory(string sede)
+{
+    lock (Candado)
     {
-        lock (Candado)
+        string? anterior = Environment.GetEnvironmentVariable("CONVITEC_SEDE");
+        string? anteriorDatos = Environment.GetEnvironmentVariable("CONVITEC_DATOS");
+        Environment.SetEnvironmentVariable("CONVITEC_SEDE", sede);
+        Environment.SetEnvironmentVariable("CONVITEC_DATOS", _carpetaDatos);
+        try
         {
-            string? anterior = Environment.GetEnvironmentVariable("CONVITEC_SEDE");
-            Environment.SetEnvironmentVariable("CONVITEC_SEDE", sede);
-            try
-            {
-                _ = Server; // Fuerza a construir la aplicación ahora, mientras la variable está fijada.
-            }
-            finally
-            {
-                Environment.SetEnvironmentVariable("CONVITEC_SEDE", anterior);
-            }
+            _ = Server; // Fuerza a construir la aplicación ahora, mientras las variables están fijadas.
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CONVITEC_SEDE", anterior);
+            Environment.SetEnvironmentVariable("CONVITEC_DATOS", anteriorDatos);
         }
     }
+}
+
+protected override void Dispose(bool disposing)
+{
+    base.Dispose(disposing);
+    if (disposing && Directory.Exists(_carpetaDatos))
+    {
+        try { Directory.Delete(_carpetaDatos, true); }
+        catch (IOException) { }
+    }
+}
 }
 
 public class ApiAlajuela : ApiFactory

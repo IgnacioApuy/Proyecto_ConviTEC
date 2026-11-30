@@ -1,5 +1,7 @@
 using ConviTEC.Core.Contratos;
 using ConviTEC.Core.Persistencia;
+using ConviTEC.Core.Inventarios;
+using ConviTEC.Core.Modelo;
 
 namespace ConviTEC.Tests;
 
@@ -148,4 +150,48 @@ public class PersistenciaTests : IDisposable
 
         Assert.True(_gestor.Existe(modulo));
     }
+
+    [Fact]
+public void GuardarYCargar_ReconstruyeInventarioCatalogoGlobalYVentas()
+{
+    // Sede 1: se llenan los módulos y se guarda todo.
+    var servicio1 = new ServicioPersistencia(_gestor);
+    var sede = new Sede("LIB", "Liberia", "Liberia");
+    var catalogo1 = new CatalogoGlobal(servicio1);
+    var inventario1 = new Inventario(sede, servicio1);
+    var ventas1 = new HistorialVentas("LIB", servicio1);
+    servicio1.Registrar(catalogo1);
+    servicio1.Registrar(inventario1);
+    servicio1.Registrar(ventas1);
+
+    var agua = new Producto("P001", "Agua 600 ml", "Agua", "Bebidas", 800);
+    var cafe = new Producto("P003", "Café", "Café molido", "Abarrotes", 3500);
+    inventario1.AgregarProducto(agua, 30);
+    inventario1.AgregarProducto(cafe, 40);
+    inventario1.Reservar("PED-001", "P001", 5);
+    catalogo1.AplicarSincronizacion("LIB", inventario1.ObtenerLineas());
+    ventas1.Registrar(new Venta("PED-002", new DateTime(2026, 11, 20), "LIB", 60,
+        new[] { new DetalleVenta("P001", "Agua 600 ml", 2, 800) }));
+    servicio1.GuardarTodo();
+
+    // "Reinicio": instancias nuevas que cargan desde los archivos.
+    var servicio2 = new ServicioPersistencia(_gestor);
+    var catalogo2 = new CatalogoGlobal(servicio2);
+    var inventario2 = new Inventario(sede, servicio2);
+    var ventas2 = new HistorialVentas("LIB", servicio2);
+    servicio2.Registrar(catalogo2);
+    servicio2.Registrar(inventario2);
+    servicio2.Registrar(ventas2);
+    ResultadoCarga[] resultados = servicio2.CargarTodo();
+
+    Assert.All(resultados, r => Assert.Equal(EstadoCarga.Cargado, r.Estado));
+    Assert.Equal(2, inventario2.CantidadProductos);
+    Assert.Equal(30, inventario2.Existencias("P001"));
+    Assert.Equal(5, inventario2.Reservado("P001"));
+    Assert.Equal(25, inventario2.Disponibilidad("P001"));
+    Assert.Equal(40, inventario2.Existencias("P003"));
+    Assert.Equal(30, catalogo2.DisponibilidadEn("P001", "LIB") + 5);
+    Assert.Equal(1, ventas2.Cantidad);
+    Assert.Equal(1600m, ventas2.BuscarPorPedido("PED-002")!.MontoTotal);
+}
 }

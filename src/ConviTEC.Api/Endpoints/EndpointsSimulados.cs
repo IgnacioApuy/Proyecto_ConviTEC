@@ -19,13 +19,9 @@ public static class EndpointsSimulados
         int sede = DatosSimulados.IndiceDeSede(config.Nombre);
 
         // ---- Consultas ----
-        app.MapGet("/api/ventas", () => Results.Ok(ConstruirVentas(config.Nombre)));
         app.MapGet("/api/pedidos", () => Results.Ok(DatosSimulados.Pedidos));
         app.MapGet("/api/pedidos/pendientes", () => Results.Ok(DatosSimulados.PorEstado("Confirmado")));
-        app.MapGet("/api/inventario", () => Results.Ok(ConstruirInventario(sede)));
-        app.MapGet("/api/catalogo", () => Results.Ok(ConstruirCatalogo()));
                 app.MapGet("/api/destinos", () => Results.Ok(DatosSimulados.Destinos));
-        app.MapGet("/api/estadisticas/producto-estrella", () => ProductoEstrella());
         app.MapGet("/api/estadisticas/peores-pedidos", () => Results.Ok(PeoresPedidos()));
 
         // ---- Operaciones ----
