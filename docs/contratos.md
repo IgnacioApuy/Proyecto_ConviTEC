@@ -36,12 +36,37 @@ void Liberar(string idPedido);                                    // libera toda
 void Confirmar(string idPedido);                                  // descuenta las reservas del pedido
 ```
 
-## IGestorRutas (propuesta)
+## IGestorRutas (implementado)
 
 ```csharp
+string[] ObtenerDestinos();
 bool EsAlcanzable(string origen, string destino);
-int TiempoMinimo(string origen, string destino);                  // minutos; -1 si es inalcanzable
+int TiempoMinimo(string origen, string destino);                   // minutos; -1 si es inalcanzable
+ResultadoRuta CalcularRuta(string origen, string destino);
+ResultadoRecorrido PlanificarRecorrido(string origen, EntregaPendiente[] entregas);
 ```
+
+`CalcularRuta` devuelve el origen, destino, tiempo mínimo y camino. Si no existe un
+camino, el tiempo es `-1` y el camino está vacío. Los vértices desconocidos se
+rechazan con `ArgumentException`.
+
+`PlanificarRecorrido` elige el destino pendiente más cercano, agrupa en una parada
+los pedidos con el mismo destino y vuelve a calcular las rutas desde cada nueva
+ubicación. El resultado contiene las paradas y el tiempo total; cada entrega
+planificada incluye su tiempo acumulado de traslado. Si un destino pendiente es
+inalcanzable desde la ubicación actual, lanza `InvalidOperationException`.
+
+### Datos de la red
+
+La red se carga al iniciar desde `data/rutas.json`. El arreglo `vertices` define
+las ubicaciones y, por tanto, el tamaño de la matriz; cada objeto de `rutas`
+contiene `origen`, `destino` y `tiempoMinutos`. Las conexiones son no dirigidas,
+así que cada ruta se refleja en ambas direcciones de la matriz. Los tiempos deben
+ser positivos, los extremos deben existir en `vertices` y una conexión no puede
+repetirse invirtiendo origen y destino. Un cero en la matriz representa ausencia
+de conexión directa. Se rechazan con `InvalidDataException` el JSON mal formado,
+las propiedades requeridas ausentes o con tipo incorrecto, los vértices vacíos o
+duplicados y las rutas hacia el mismo vértice.
 
 ## IMensajeria (propuesta)
 
