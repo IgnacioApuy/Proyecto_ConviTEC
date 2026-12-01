@@ -75,7 +75,7 @@ public class PersistenciaInventarioTests : IDisposable
 
         // Una reserva también debe quedar guardada sin llamar a nada más.
         inventario.Reservar("PED-1", "P1", 3);
-        Assert.True(File.ReadAllText(Path.Combine(_carpeta, "inventario.json")).Contains("PED-1"));
+        Assert.Contains("PED-1", File.ReadAllText(Path.Combine(_carpeta, "inventario.json")));
     }
 
     [Fact]
