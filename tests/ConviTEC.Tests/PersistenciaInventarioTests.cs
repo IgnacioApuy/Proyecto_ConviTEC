@@ -5,7 +5,6 @@ using Xunit;
 
 namespace ConviTEC.Tests;
 
-/// <summary>Pruebas de integración de mis módulos con el ServicioPersistencia y el GestorArchivos de Ignacio.</summary>
 public class PersistenciaInventarioTests : IDisposable
 {
     private readonly string _carpeta = Path.Combine(Path.GetTempPath(), "convitec_inv_" + Guid.NewGuid().ToString("N"));
@@ -76,7 +75,7 @@ public class PersistenciaInventarioTests : IDisposable
 
         // Una reserva también debe quedar guardada sin llamar a nada más.
         inventario.Reservar("PED-1", "P1", 3);
-        Assert.Contains("PED-1", File.ReadAllText(Path.Combine(_carpeta, "inventario.json")));
+        Assert.True(File.ReadAllText(Path.Combine(_carpeta, "inventario.json")).Contains("PED-1"));
     }
 
     [Fact]
@@ -104,13 +103,13 @@ public class PersistenciaInventarioTests : IDisposable
         Assert.Equal(10, inventario2.Existencias("P1"));
         Assert.Equal(3, inventario2.Reservado("P1"));
         Assert.Equal(7, inventario2.Disponibilidad("P1"));
-        Assert.Equal(3, inventario2.Existencias("P2"));      // 5 - 2 confirmados
+        Assert.Equal(3, inventario2.Existencias("P2"));      
         Assert.Equal(0, inventario2.Reservado("P2"));
         Assert.Equal(7, global2.DisponibilidadEn("P1", "ALA"));
         Assert.Equal(8, global2.DisponibilidadEn("P1", "SJO"));
         Assert.Equal(1, ventas2.Cantidad);
         Assert.Equal(1000m, ventas2.BuscarPorPedido("PED-2")!.MontoTotal);
-        Assert.False(ventas2.Registrar(ventas2.BuscarPorPedido("PED-2")!)); // el pedido ya estaba registrado
+        Assert.False(ventas2.Registrar(ventas2.BuscarPorPedido("PED-2")!)); 
     }
 
     [Fact]
@@ -147,7 +146,6 @@ public class PersistenciaInventarioTests : IDisposable
     [Fact]
     public void ModuloConServicio_PeroSinRegistrar_FallaAlGuardar()
     {
-        // Program.cs debe llamar persistencia.Registrar(modulo) ANTES de usarlo: así se detecta el olvido.
         var servicio = new ServicioPersistencia(new GestorArchivos(_carpeta));
         var inventario = new Inventario(new Sede("ALA", "Alajuela", "Alajuela"), servicio);
 
