@@ -6,6 +6,8 @@ using ConviTEC.Api.Simulacion;
 using ConviTEC.Core.Contratos;
 using ConviTEC.Core.Inventarios;
 using ConviTEC.Core.Modelo;
+using ConviTEC.Core.Pedidos;
+using ConviTEC.Core.Mensajeria;
 using ConviTEC.Core.Rutas;
 
 string raiz;
@@ -42,15 +44,116 @@ var catalogoGlobal = new CatalogoGlobal(persistencia);
 var inventario = new Inventario(sedeLocal, persistencia);
 var historialVentas = new HistorialVentas(config.Codigo, persistencia);
 
+bool habilitarMensajeria = string.Equals(
+    Environment.GetEnvironmentVariable(
+        "CONVITEC_RABBITMQ"),
+    "true",
+    StringComparison.OrdinalIgnoreCase);
+
+// Componentes de mensajería distribuida.
+await using var mensajeria = habilitarMensajeria
+    ? new MensajeriaRabbitMq(
+        config.RabbitMq,
+        config.Codigo)
+    : null;
+
+SincronizadorInventario? sincronizador = null;
+
+ProcesadorMensajes? procesador = null;
+
+GestorSolicitudes? gestorSolicitudes = null;
+
+if (mensajeria != null)
+{
+    sincronizador = new SincronizadorInventario(
+        inventario,
+        catalogoGlobal,
+        mensajeria,
+        config.Codigo);
+
+    procesador = new ProcesadorMensajes(
+        inventario,
+        mensajeria,
+        config.Codigo,
+        sincronizador,
+        persistencia);
+
+    gestorSolicitudes = new GestorSolicitudes(
+        mensajeria,
+        procesador,
+        config.Codigo);
+}
+
+// Administrador de transacciones persistentes.
+var gestorTransacciones =
+    new GestorTransacciones(persistencia);
+
+// Administrador principal de pedidos.
+var gestorPedidos = new GestorPedidos(
+    inventario,
+    config.Codigo,
+    persistencia: persistencia,
+    catalogoGlobal: catalogoGlobal,
+    gestorSolicitudes: gestorSolicitudes,
+    gestorTransacciones: gestorTransacciones,
+    validarRuta: gestorRutas.EsAlcanzable,
+    sincronizador: sincronizador);
+
+
+
 builder.Services.AddSingleton(catalogoGlobal);
 builder.Services.AddSingleton(inventario);
 builder.Services.AddSingleton(historialVentas);
 
+// Servicios de pedidos y transacciones.
+builder.Services.AddSingleton(gestorTransacciones);
+
+builder.Services.AddSingleton(gestorPedidos);
+
+builder.Services.AddSingleton<IGestorPedidos>(
+    gestorPedidos);
+
+builder.Services.AddSingleton<IInventario>(
+    inventario);
+
+// Servicios de mensajería distribuida.
+if (mensajeria != null &&
+    sincronizador != null &&
+    procesador != null &&
+    gestorSolicitudes != null)
+{
+    builder.Services.AddSingleton<IMensajeria>(
+        mensajeria);
+
+    builder.Services.AddSingleton(sincronizador);
+
+    builder.Services.AddSingleton(procesador);
+
+    builder.Services.AddSingleton(gestorSolicitudes);
+}
+
+
 var app = builder.Build();
 
+
+
+// Registrar los módulos persistentes.
 persistencia.Registrar(catalogoGlobal);
+
 persistencia.Registrar(inventario);
+
+persistencia.Registrar(gestorPedidos);
+
+persistencia.Registrar(gestorTransacciones);
+
 persistencia.Registrar(historialVentas);
+
+if (procesador != null)
+{
+    persistencia.Registrar(
+        procesador.PersistenciaRemota);
+}
+
 
 try
 {
@@ -77,6 +180,54 @@ if (historialVentas.Cantidad == 0)
 // El catálogo global siempre refleja el inventario propio de la sede.
 catalogoGlobal.AplicarSincronizacion(config.Codigo, inventario.ObtenerLineas());
 
+// Iniciar la comunicación distribuida.
+if (mensajeria != null &&
+    procesador != null &&
+    sincronizador != null)
+{
+    try
+    {
+        await mensajeria.ConectarAsync();
+
+        procesador.Iniciar();
+
+        Console.WriteLine(
+            "RabbitMQ conectado correctamente.");
+
+        sincronizador.SincronizarAlInicio();
+
+        Console.WriteLine(
+            "Sincronización inicial solicitada.");
+
+        int recuperadas =
+            await gestorPedidos
+                .RecuperarTransaccionesPendientesAsync();
+
+        Console.WriteLine(
+            $"Transacciones recuperadas: {recuperadas}");
+
+        Console.WriteLine(
+            $"Transacciones pendientes: " +
+            $"{gestorPedidos.ObtenerTransaccionesPendientes().Length}");
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine(
+            $"Error iniciando el backend distribuido: " +
+            $"{ex.Message}");
+
+        gestorSolicitudes?.Dispose();
+
+        return 1;
+    }
+}
+else
+{
+    Console.WriteLine(
+        "RabbitMQ deshabilitado. " +
+        "Modo local de desarrollo y pruebas.");
+}
+
 // Red de seguridad: guarda todo al apagar la sede.
 app.Lifetime.ApplicationStopping.Register(() => persistencia.GuardarTodo());
 
@@ -97,8 +248,18 @@ app.MapEndpointsSimulados(config);
 Console.WriteLine($"Sede {config.Nombre} ({config.Codigo}) en http://localhost:{config.Puerto}");
 Console.WriteLine($"Datos locales: {carpetaDatos}");
 
-app.Run();
+
+try
+{
+    await app.RunAsync();
+}
+finally
+{
+    gestorSolicitudes?.Dispose();
+}
+
 return 0;
+
 
 // Sube por los directorios hasta encontrar la raíz del repo (tiene config/ y src/).
 static string BuscarRaiz()

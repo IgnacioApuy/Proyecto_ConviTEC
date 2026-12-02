@@ -13,6 +13,7 @@ namespace ConviTEC.Core.Pedidos;
 public class GestorPedidos : IGestorPedidos, IPersistible
 {
     private readonly IInventario _inventario;
+    private readonly SincronizadorInventario? _sincronizador;
     private readonly ServicioPersistencia? _persistencia;
     private readonly Func<string, string, bool>?
     _validarRuta;
@@ -65,6 +66,7 @@ public GestorPedidos(
     CatalogoGlobal? catalogoGlobal = null,
     GestorSolicitudes? gestorSolicitudes = null,
     GestorTransacciones? gestorTransacciones = null,
+    SincronizadorInventario? sincronizador = null,
     Func<string, string, bool>? validarRuta = null)
 {
     ArgumentNullException.ThrowIfNull(inventario);
@@ -94,6 +96,7 @@ public GestorPedidos(
     _persistencia = persistencia;
 
     _catalogoGlobal = catalogoGlobal;
+    _sincronizador = sincronizador;
 
     _gestorSolicitudes = gestorSolicitudes;
 
@@ -107,6 +110,24 @@ public GestorPedidos(
 
 
 
+
+
+private void NotificarCambioInventarioLocal()
+{
+    if (_sincronizador == null)
+        return;
+
+    try
+    {
+        _sincronizador.DifundirInventario();
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine(
+            $"Error sincronizando inventario local: " +
+            $"{ex.Message}");
+    }
+}
 
 
 
@@ -776,6 +797,7 @@ private async Task<bool> ReservarEnSedeAsync(
         }
     }
 
+
 if (reservado)
 {
     plan.AgregarAsignacion(
@@ -784,7 +806,13 @@ if (reservado)
         cantidad);
 
     _gestorTransacciones.GuardarCambios();
+
+    if (codigoSede == _codigoSede)
+    {
+        NotificarCambioInventarioLocal();
+    }
 }
+
 
     return reservado;
 }
@@ -874,6 +902,7 @@ private async Task<ResultadoOperacionSede>
         if (codigoSede == _codigoSede)
         {
             _inventario.Liberar(idPedido);
+            NotificarCambioInventarioLocal();
 
             return new ResultadoOperacionSede(
                 codigoSede,

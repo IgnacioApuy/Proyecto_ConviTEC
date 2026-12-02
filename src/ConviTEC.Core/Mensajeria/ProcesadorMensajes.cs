@@ -1,12 +1,39 @@
 
 using ConviTEC.Core.Contratos;
 using ConviTEC.Core.Estructuras;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ConviTEC.Core.Persistencia;
 namespace ConviTEC.Core.Mensajeria;
 
 // Procesa las solicitudes recibidas de otras sedes.
 public class ProcesadorMensajes
 {
     private readonly IInventario _inventario;
+
+private readonly ServicioPersistencia? _persistencia;
+
+public PersistenciaOperacionesRemotas PersistenciaRemota
+{
+    get;
+}
+
+private static readonly JsonSerializerOptions _opcionesJson =
+    new JsonSerializerOptions
+    {
+        WriteIndented = true,
+
+        PropertyNamingPolicy =
+            JsonNamingPolicy.CamelCase,
+
+        Converters =
+        {
+            new JsonStringEnumConverter(
+                allowIntegerValues: false)
+        }
+    };
+
+    private readonly SincronizadorInventario? _sincronizador;
     private readonly IMensajeria _mensajeria;
     private readonly string _codigoSede;
     private readonly RegistroOperaciones _registro =
@@ -20,23 +47,37 @@ private readonly object _candado = new object();
     // Notifica la llegada de una respuesta.
     public event Action<Mensaje>? RespuestaRecibida;
 
-    public ProcesadorMensajes(
-        IInventario inventario,
-        IMensajeria mensajeria,
-        string codigoSede)
+    
+
+public ProcesadorMensajes(
+    IInventario inventario,
+    IMensajeria mensajeria,
+    string codigoSede,
+    SincronizadorInventario? sincronizador = null,
+    ServicioPersistencia? persistencia = null)
+{
+    ArgumentNullException.ThrowIfNull(inventario);
+    ArgumentNullException.ThrowIfNull(mensajeria);
+
+    if (string.IsNullOrWhiteSpace(codigoSede))
     {
-        ArgumentNullException.ThrowIfNull(inventario);
-        ArgumentNullException.ThrowIfNull(mensajeria);
-
-        if (string.IsNullOrWhiteSpace(codigoSede))
-            throw new ArgumentException(
-                "El código de sede es obligatorio.",
-                nameof(codigoSede));
-
-        _inventario = inventario;
-        _mensajeria = mensajeria;
-        _codigoSede = codigoSede.Trim().ToUpperInvariant();
+        throw new ArgumentException(
+            "El código de sede es obligatorio.",
+            nameof(codigoSede));
     }
+
+    _inventario = inventario;
+    _mensajeria = mensajeria;
+    _codigoSede = codigoSede.Trim().ToUpperInvariant();
+
+    _sincronizador = sincronizador;
+    _persistencia = persistencia;
+
+    PersistenciaRemota =
+        new PersistenciaOperacionesRemotas(this);
+}
+
+
 
 private ReservaRemota? BuscarReservaRemota(
     string idPedido,
@@ -57,6 +98,146 @@ private ReservaRemota? BuscarReservaRemota(
 }
 
 
+internal string SerializarOperaciones()
+{
+    lock (_candado)
+    {
+        OperacionProcesada[] operaciones =
+            _registro.ObtenerTodas();
+
+        OperacionProcesadaDto[] operacionesDto =
+            new OperacionProcesadaDto[operaciones.Length];
+
+        for (int i = 0; i < operaciones.Length; i++)
+        {
+            operacionesDto[i] =
+                OperacionProcesadaDto.DesdeOperacion(
+                    operaciones[i]);
+        }
+
+        ReservaRemotaDto[] reservasDto =
+            new ReservaRemotaDto[
+                _reservasRemotas.Cantidad];
+
+        for (int i = 0; i < _reservasRemotas.Cantidad; i++)
+        {
+            reservasDto[i] =
+                ReservaRemotaDto.DesdeReserva(
+                    _reservasRemotas[i]);
+        }
+
+        OperacionesRemotasDto datos =
+            new OperacionesRemotasDto
+            {
+                Operaciones = operacionesDto,
+                Reservas = reservasDto
+            };
+
+        return JsonSerializer.Serialize(
+            datos,
+            _opcionesJson);
+    }
+}
+
+
+internal void ReconstruirOperaciones(string json)
+{
+    if (string.IsNullOrWhiteSpace(json))
+    {
+        throw new InvalidDataException(
+            "El archivo de operaciones remotas está vacío.");
+    }
+
+    OperacionesRemotasDto datos =
+        JsonSerializer.Deserialize<OperacionesRemotasDto>(
+            json,
+            _opcionesJson)
+        ?? throw new InvalidDataException(
+            "No se pudieron reconstruir las operaciones.");
+
+    if (datos.Operaciones == null ||
+        datos.Reservas == null)
+    {
+        throw new InvalidDataException(
+            "El archivo contiene listas inválidas.");
+    }
+
+    OperacionProcesada[] operaciones =
+        new OperacionProcesada[datos.Operaciones.Length];
+
+    for (int i = 0; i < datos.Operaciones.Length; i++)
+    {
+        if (datos.Operaciones[i] == null)
+        {
+            throw new InvalidDataException(
+                "Se encontró una operación nula.");
+        }
+
+        operaciones[i] =
+            datos.Operaciones[i].AOperacion();
+
+        if (operaciones[i].Solicitud.SedeDestino
+            != _codigoSede)
+        {
+            throw new InvalidDataException(
+                "La operación pertenece a otra sede.");
+        }
+    }
+
+    Lista<ReservaRemota> nuevasReservas =
+        new Lista<ReservaRemota>();
+
+    for (int i = 0; i < datos.Reservas.Length; i++)
+    {
+        if (datos.Reservas[i] == null)
+        {
+            throw new InvalidDataException(
+                "Se encontró una reserva nula.");
+        }
+
+        ReservaRemota reserva =
+            datos.Reservas[i].AReserva();
+
+        if (reserva.SedeOrigen == _codigoSede)
+        {
+            throw new InvalidDataException(
+                "Una reserva remota no puede pertenecer " +
+                "a la propia sede.");
+        }
+
+        for (int j = 0; j < nuevasReservas.Cantidad; j++)
+        {
+            if (nuevasReservas[j].IdPedido ==
+                reserva.IdPedido &&
+                nuevasReservas[j].SedeOrigen ==
+                reserva.SedeOrigen)
+            {
+                throw new InvalidDataException(
+                    "Existen reservas remotas duplicadas.");
+            }
+        }
+
+        nuevasReservas.Agregar(reserva);
+    }
+
+    lock (_candado)
+    {
+        _registro.Reconstruir(operaciones);
+
+        _reservasRemotas.Limpiar();
+
+        for (int i = 0; i < nuevasReservas.Cantidad; i++)
+        {
+            _reservasRemotas.Agregar(
+                nuevasReservas[i]);
+        }
+    }
+}
+
+private void GuardarOperaciones()
+{
+    _persistencia?.Guardar(PersistenciaRemota);
+}
     // Registra el procesador como receptor de mensajes.
     public void Iniciar()
     {
@@ -80,6 +261,37 @@ public void Procesar(Mensaje mensaje)
             "El mensaje contiene identificadores inválidos.");
     }
 
+// Las sincronizaciones actualizan únicamente
+// el catálogo global.
+
+if (mensaje.Tipo ==
+    TipoMensaje.SolicitarSincronizacion)
+{
+    if (_sincronizador == null)
+    {
+        throw new InvalidOperationException(
+            "El sincronizador no está configurado.");
+    }
+
+    _sincronizador.ProcesarSolicitud(mensaje);
+
+    return;
+}
+
+if (mensaje.Tipo == TipoMensaje.ActualizarInventario)
+{
+    if (_sincronizador == null)
+    {
+        throw new InvalidOperationException(
+            "El sincronizador no está configurado.");
+    }
+
+    _sincronizador.ProcesarActualizacion(mensaje);
+
+    return;
+}
+
+
     // Las respuestas no ejecutan operaciones de inventario.
     switch (mensaje.Tipo)
     {
@@ -98,14 +310,19 @@ public void Procesar(Mensaje mensaje)
         Mensaje? respuestaAnterior =
             _registro.BuscarRespuesta(mensaje);
 
-        if (respuestaAnterior != null)
-        {
-            _mensajeria.Enviar(
-                respuestaAnterior.SedeDestino,
-                respuestaAnterior);
+        
+if (respuestaAnterior != null)
+{
+    // Garantizar que el registro se guarde antes
+    // de reenviar una respuesta almacenada.
+    GuardarOperaciones();
 
-            return;
-        }
+    _mensajeria.Enviar(
+        respuestaAnterior.SedeDestino,
+        respuestaAnterior);
+
+    return;
+}
 
         switch (mensaje.Tipo)
         {
@@ -136,6 +353,23 @@ public void Procesar(Mensaje mensaje)
     }
 }
 
+
+private void NotificarCambioInventario()
+{
+    if (_sincronizador == null)
+        return;
+
+    try
+    {
+        _sincronizador.DifundirInventario();
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine(
+            $"Error notificando cambio de inventario: " +
+            $"{ex.Message}");
+    }
+}
 
     // Consulta la disponibilidad de un producto.
     private void ProcesarConsulta(Mensaje solicitud)
@@ -208,6 +442,7 @@ private void ProcesarReserva(Mensaje solicitud)
             motivo: "Las reservas del pedido ya fueron finalizadas.");
 
         return;
+        
     }
 
     bool reservado = _inventario.Reservar(
@@ -232,6 +467,10 @@ private void ProcesarReserva(Mensaje solicitud)
         motivo: reservado
             ? null
             : "No fue posible realizar la reserva.");
+    if (reservado)
+{
+    NotificarCambioInventario();
+}
 }
 
 
@@ -290,6 +529,10 @@ private void ProcesarConfirmacion(Mensaje solicitud)
         motivo: confirmado
             ? null
             : "No fue posible confirmar las reservas.");
+    if (confirmado)
+{
+    NotificarCambioInventario();
+}
 }
 
 
@@ -352,6 +595,7 @@ private void ProcesarLiberacion(Mensaje solicitud)
         solicitud,
         TipoMensaje.RespuestaOperacion,
         true);
+        NotificarCambioInventario();
 }
 
 private void ProcesarConsultaEstado(Mensaje solicitud)
@@ -386,11 +630,17 @@ private void ProcesarConsultaEstado(Mensaje solicitud)
             : reserva.Estado.ToString()
     };
 
-    _registro.Registrar(solicitud, respuesta);
+    
 
-    _mensajeria.Enviar(
-        respuesta.SedeDestino,
-        respuesta);
+_registro.Registrar(solicitud, respuesta);
+
+GuardarOperaciones();
+
+_mensajeria.Enviar(
+    respuesta.SedeDestino,
+    respuesta);
+
+
 }
 
 
@@ -419,10 +669,17 @@ private void ProcesarConsultaEstado(Mensaje solicitud)
         };
 
         // Registrar antes de intentar enviar la respuesta.
+
+// Registrar el resultado de la operación.
 _registro.Registrar(solicitud, respuesta);
 
+// Persistir antes de responder.
+GuardarOperaciones();
+
+// Enviar el resultado a la sede coordinadora.
 _mensajeria.Enviar(
     respuesta.SedeDestino,
     respuesta);
+
     }
 }

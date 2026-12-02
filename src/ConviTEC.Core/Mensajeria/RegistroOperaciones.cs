@@ -49,6 +49,61 @@ internal class RegistroOperaciones
         }
     }
 
+public OperacionProcesada[] ObtenerTodas()
+{
+    lock (_candado)
+    {
+        return _operaciones.ToArray();
+    }
+}
+
+
+public void Reconstruir(
+    OperacionProcesada[] operaciones)
+{
+    ArgumentNullException.ThrowIfNull(operaciones);
+
+    Lista<OperacionProcesada> nuevas =
+        new Lista<OperacionProcesada>();
+
+    for (int i = 0; i < operaciones.Length; i++)
+    {
+        OperacionProcesada operacion =
+            operaciones[i];
+
+        if (operacion == null)
+        {
+            throw new InvalidDataException(
+                "El registro contiene operaciones nulas.");
+        }
+
+        for (int j = 0; j < nuevas.Cantidad; j++)
+        {
+            if (nuevas[j].Solicitud.IdMensaje ==
+                operacion.Solicitud.IdMensaje &&
+                nuevas[j].Solicitud.SedeOrigen ==
+                operacion.Solicitud.SedeOrigen)
+            {
+                throw new InvalidDataException(
+                    "El registro contiene operaciones duplicadas.");
+            }
+        }
+
+        nuevas.Agregar(operacion);
+    }
+
+    lock (_candado)
+    {
+        _operaciones.Limpiar();
+
+        for (int i = 0; i < nuevas.Cantidad; i++)
+        {
+            _operaciones.Agregar(nuevas[i]);
+        }
+    }
+}
+
+
     // Registra una operación ejecutada correctamente.
     public void Registrar(
         Mensaje solicitud,
