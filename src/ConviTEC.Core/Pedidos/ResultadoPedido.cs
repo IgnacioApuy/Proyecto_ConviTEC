@@ -8,18 +8,47 @@ public class ResultadoPedido
     public string? IdPedido { get; }
     public string? Mensaje { get; }
     public string? Motivo { get; }
+    public bool PendienteRecuperacion { get; }
     public decimal MontoTotal { get; }
 
-    private ResultadoPedido(bool aceptado, string? idPedido,
-                            string? mensaje, string? motivo,
-                            decimal montoTotal)
-    {
-        Aceptado = aceptado;
-        IdPedido = idPedido;
-        Mensaje = mensaje;
-        Motivo = motivo;
-        MontoTotal = montoTotal;
-    }
+
+private ResultadoPedido(
+    bool aceptado,
+    string? idPedido,
+    string? mensaje,
+    string? motivo,
+    decimal montoTotal,
+    bool pendienteRecuperacion = false)
+{
+    Aceptado = aceptado;
+    IdPedido = idPedido;
+    Mensaje = mensaje;
+    Motivo = motivo;
+    MontoTotal = montoTotal;
+
+    PendienteRecuperacion =
+        pendienteRecuperacion;
+}
+
+
+
+public static ResultadoPedido EnRecuperacion(
+    string idPedido,
+    string motivo)
+{
+    if (string.IsNullOrWhiteSpace(idPedido))
+        throw new ArgumentException(
+            "El identificador es obligatorio.",
+            nameof(idPedido));
+
+    return new ResultadoPedido(
+        false,
+        idPedido,
+        "El pedido está pendiente de recuperación.",
+        motivo,
+        0m,
+        pendienteRecuperacion: true);
+}
 
     // Genera el resultado de un pedido confirmado.
     public static ResultadoPedido Exitoso(Pedido pedido)
