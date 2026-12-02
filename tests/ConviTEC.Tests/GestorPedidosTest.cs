@@ -308,7 +308,7 @@ public void Persistencia_Reinicio_RecuperaHistorial()
 
         // Registrar un pedido confirmado.
         gestor1.RegistrarPedido(
-            "Heredia",
+            "Heredia",  
             new DetallePedido[]
             {
                 new DetallePedido("P1", 3)
