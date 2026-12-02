@@ -10,7 +10,7 @@ public class Pedido
     private readonly Lista<string> _sedesParticipantes;
 
     public string Id { get; }
-    public DateTime FechaCreacion { get; }
+    public DateTime FechaCreacion { get; private set; }
     public string Destino { get; }
     public EstadoPedido Estado { get; private set; }
 
@@ -21,6 +21,84 @@ public class Pedido
 
     public string[] SedesParticipantes =>
         _sedesParticipantes.ToArray();
+
+    
+// Reconstruye un pedido previamente almacenado.
+public static Pedido Reconstruir(
+    string id,
+    DateTime fechaCreacion,
+    string destino,
+    EstadoPedido estado,
+    DetallePedido[] detalles,
+    string[] sedesParticipantes,
+    int tiempoTrasladoMin,
+    string? motivoCancelacion)
+{
+    // Validar los datos recuperados.
+    if (fechaCreacion == default)
+        throw new ArgumentException(
+            "La fecha de creación es inválida.");
+
+    ArgumentNullException.ThrowIfNull(sedesParticipantes);
+
+    if (tiempoTrasladoMin < 0)
+        throw new ArgumentException(
+            "El tiempo de traslado no puede ser negativo.");
+
+    if (estado != EstadoPedido.Entregado &&
+        tiempoTrasladoMin != 0)
+        throw new ArgumentException(
+            "Solo los pedidos entregados tienen tiempo de traslado.");
+
+    if (estado != EstadoPedido.Cancelado &&
+        motivoCancelacion != null)
+        throw new ArgumentException(
+            "El pedido no debería tener motivo de cancelación.");
+
+    // Crear el pedido utilizando el constructor existente.
+    Pedido pedido = new Pedido(id, destino, detalles);
+
+    // Recuperar la fecha original.
+    pedido.FechaCreacion = fechaCreacion;
+
+    // Recuperar las sedes participantes.
+    for (int i = 0; i < sedesParticipantes.Length; i++)
+    {
+        pedido.AgregarSedeParticipante(
+            sedesParticipantes[i]);
+    }
+
+    // Recuperar el estado original.
+    switch (estado)
+    {
+        case EstadoPedido.Pendiente:
+            break;
+
+        case EstadoPedido.Confirmado:
+            pedido.Confirmar();
+            break;
+
+        case EstadoPedido.Entregado:
+            pedido.Confirmar();
+            pedido.MarcarEntregado(tiempoTrasladoMin);
+            break;
+
+        case EstadoPedido.Cancelado:
+            if (string.IsNullOrWhiteSpace(motivoCancelacion))
+                throw new ArgumentException(
+                    "El pedido cancelado necesita un motivo.");
+
+            pedido.Cancelar(motivoCancelacion);
+            break;
+
+        default:
+            throw new ArgumentException(
+                "El estado del pedido es inválido.");
+    }
+
+    return pedido;
+}
+
 
     // Calcula el monto total del pedido.
     public decimal MontoTotal
