@@ -7,7 +7,7 @@ namespace ConviTEC.Tests;
 
 /// <summary>
 /// Pruebas del contrato de docs/api-endpoints.md sobre la sede de Alajuela.
-/// Deben seguir pasando cuando los datos simulados se reemplacen por los módulos reales.
+/// Verifican los endpoints conectados a los módulos reales.
 /// </summary>
 public class ApiContratoTests : IClassFixture<ApiAlajuela>
 {
@@ -63,6 +63,53 @@ public class ApiContratoTests : IClassFixture<ApiAlajuela>
         Assert.True(inventario.GetArrayLength() > 0);
         for (int i = 0; i < inventario.GetArrayLength(); i++)
             ExigeCampos(inventario[i], "codigo", "nombre", "categoria", "precio", "cantidad");
+    }
+
+    [Fact]
+    public async Task IncorporarUnidades_ActualizaInventarioYCatalogoLocal()
+    {
+        JsonElement antes = await Obtener("/api/inventario");
+        JsonElement productoAntes = antes.EnumerateArray()
+            .First(p => p.GetProperty("codigo").GetString() == "P001");
+        int cantidadAntes = productoAntes.GetProperty("cantidad").GetInt32();
+        int disponibleAntes = productoAntes.GetProperty("disponible").GetInt32();
+
+        HttpResponseMessage respuesta = await _cliente.PostJson(
+            "/api/inventario/unidades",
+            """{"codigo":"P001","cantidad":3}""");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        JsonElement cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("P001", cuerpo.GetProperty("codigo").GetString());
+        Assert.Equal(cantidadAntes + 3, cuerpo.GetProperty("cantidad").GetInt32());
+
+        JsonElement despues = await Obtener("/api/inventario");
+        JsonElement productoDespues = despues.EnumerateArray()
+            .First(p => p.GetProperty("codigo").GetString() == "P001");
+        Assert.Equal(cantidadAntes + 3, productoDespues.GetProperty("cantidad").GetInt32());
+        Assert.Equal(disponibleAntes + 3, productoDespues.GetProperty("disponible").GetInt32());
+
+        JsonElement catalogo = await Obtener("/api/catalogo");
+        JsonElement entrada = catalogo.EnumerateArray()
+            .First(p => p.GetProperty("codigo").GetString() == "P001");
+        JsonElement disponibilidadLocal = entrada.GetProperty("disponibilidad").EnumerateArray()
+            .First(s => s.GetProperty("sede").GetString() == "ALA");
+        Assert.Equal(disponibleAntes + 3, disponibilidadLocal.GetProperty("cantidad").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("""{"codigo":"P001","cantidad":0}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"codigo":"P001","cantidad":2147483647}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"codigo":"NO-EXISTE","cantidad":1}""", HttpStatusCode.NotFound)]
+    public async Task IncorporarUnidades_DatosInvalidos_DevuelveError(
+        string cuerpoJson,
+        HttpStatusCode estadoEsperado)
+    {
+        HttpResponseMessage respuesta = await _cliente.PostJson(
+            "/api/inventario/unidades",
+            cuerpoJson);
+
+        Assert.Equal(estadoEsperado, respuesta.StatusCode);
     }
 
     [Fact]

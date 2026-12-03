@@ -113,6 +113,17 @@ public class InventarioTests
     }
 
     [Fact]
+    public void IncorporarUnidades_Desbordamiento_LanzaExcepcionSinCambiarExistencias()
+    {
+        var inventario = Crear();
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => inventario.IncorporarUnidades("P1", int.MaxValue));
+
+        Assert.Equal(10, inventario.Existencias("P1"));
+    }
+
+    [Fact]
     public void Descontar_RebajaLasExistencias()
     {
         var inventario = Crear();

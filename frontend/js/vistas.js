@@ -42,14 +42,73 @@ async function vistaPendientes(contenedor) {
 }
 
 async function vistaInventario(contenedor) {
-  const inventario = await obtener('/api/inventario');
-  contenedor.append(tabla([
+  let inventario = await obtener('/api/inventario');
+  const columnasInventario = [
     { titulo: 'Código', valor: p => p.codigo },
     { titulo: 'Producto', valor: p => p.nombre },
     { titulo: 'Categoría', valor: p => p.categoria },
     { titulo: 'Precio', clase: 'num', valor: p => colones(p.precio) },
     { titulo: 'Cantidad', clase: 'num', valor: p => p.cantidad }
-  ], inventario));
+  ];
+  const listado = el('div', {});
+  const mostrarInventario = () => listado.replaceChildren(tabla(columnasInventario, inventario));
+  mostrarInventario();
+
+  const resultado = el('div', {});
+  const producto = el('select', { required: '', 'aria-label': 'Producto' },
+    el('option', { value: '' }, 'Seleccione un producto'),
+    inventario.map(p => el('option', { value: p.codigo }, `${p.codigo} - ${p.nombre}`)));
+  const cantidad = el('input', {
+    type: 'number', min: '1', step: '1', value: '1', required: '', 'aria-label': 'Unidades'
+  });
+  const boton = el('button', { type: 'submit' }, 'Agregar unidades');
+  const formulario = el('form', {
+    onsubmit: async (evento) => {
+      evento.preventDefault();
+      boton.disabled = true;
+      resultado.replaceChildren();
+
+      try {
+        const r = await enviar('/api/inventario/unidades', {
+          codigo: producto.value,
+          cantidad: Number(cantidad.value)
+        });
+
+        if (r.ok) {
+          resultado.append(aviso(
+            `Inventario actualizado: ${r.datos.cantidad} unidades; ${r.datos.disponible} disponibles.`,
+            'ok'
+          ));
+          try {
+            inventario = await obtener('/api/inventario');
+            mostrarInventario();
+          } catch {
+            resultado.append(aviso(
+              'Las unidades se agregaron, pero no se pudo actualizar la tabla. Vuelve a cargar la vista.',
+              'aviso'
+            ));
+          }
+          producto.value = '';
+          cantidad.value = '1';
+        } else {
+          resultado.append(aviso(r.datos?.error ?? `Error inesperado (código ${r.estado}).`, 'error'));
+        }
+      } catch {
+        resultado.append(aviso('No se pudo contactar la API de la sede.', 'error'));
+      } finally {
+        boton.disabled = false;
+      }
+    }
+  },
+    el('h3', {}, 'Agregar producto'),
+    el('label', {}, 'Producto'),
+    producto,
+    el('label', {}, 'Unidades a incorporar'),
+    cantidad,
+    el('div', { class: 'acciones' }, boton),
+    resultado);
+
+  contenedor.append(el('div', { class: 'inventario-disposicion' }, listado, formulario));
 }
 
 async function vistaCatalogo(contenedor) {

@@ -3,7 +3,7 @@ using ConviTEC.Core.Modelo;
 
 namespace ConviTEC.Api.Simulacion;
 
-/// <summary>Datos iniciales temporales. Se borra cuando haya pedidos reales.</summary>
+/// <summary>Agrega inventario de demostración cuando una sede aún no tiene datos guardados.</summary>
 public static class Siembra
 {
     public static void SembrarInventario(Inventario inventario, string nombreSede)

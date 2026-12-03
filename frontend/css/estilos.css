@@ -113,6 +113,7 @@ body {
   border: 1px solid var(--borde);
   border-radius: 12px;
   box-shadow: var(--sombra);
+  margin-bottom: 20px;
 }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.7rem 1rem; text-align: left; vertical-align: top; }
@@ -192,14 +193,20 @@ td ul { margin: 0; padding-left: 1.1rem; }
 .flecha { color: var(--suave); }
 
 /* ---------- Formularios ---------- */
+.inventario-disposicion {
+  display: grid;
+  gap: 1rem;
+}
+
 form {
   max-width: 38rem;
-  padding: 1.4rem 1.6rem;
+  padding: 30px 30px 30px 30px;
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: 14px;
   box-shadow: var(--sombra);
 }
+form h3 { margin: 0 0 0.75rem; font-size: 1.1rem; }
 label { display: block; margin: 1.1rem 0 0.35rem; font-size: 0.9rem; font-weight: 600; }
 label:first-child { margin-top: 0; }
 

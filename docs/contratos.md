@@ -1,11 +1,9 @@
 # Contratos entre módulos
 
-Los contratos se acuerdan al inicio y se actualizan en el mismo PR que los cambie.
-Los de este documento son una **propuesta**: cada responsable debe revisarla y comentar en el PR.
+Este documento resume los contratos implementados entre los módulos. Se actualiza
+en el mismo cambio que modifique una interfaz pública.
 
-> Convención: los contratos usan arreglos nativos (`T[]`) para no depender de las
-> estructuras propias. Los valores "no encontrado" se devuelven como `null` (objetos)
-> o `-1` (números), nunca con excepciones.
+Los contratos intercambian arreglos nativos (`T[]`) en las fronteras entre módulos.
 
 ## Resumen
 
@@ -26,14 +24,14 @@ string Serializar();
 void Reconstruir(string json);
 ```
 
-## IInventario (propuesta)
+## IInventario (implementado)
 
 ```csharp
 Producto? BuscarProducto(string codigo);                          // null si no existe
 int Disponibilidad(string codigo);                                // 0 si no existe
 bool Reservar(string idPedido, string codigo, int cantidad);      // atómico: verifica y reserva
 void Liberar(string idPedido);                                    // libera todas las reservas del pedido
-void Confirmar(string idPedido);                                  // descuenta las reservas del pedido
+bool Confirmar(string idPedido);                                  // false si el pedido no tiene reservas confirmables
 ```
 
 ## IGestorRutas (implementado)
@@ -68,14 +66,14 @@ de conexión directa. Se rechazan con `InvalidDataException` el JSON mal formado
 las propiedades requeridas ausentes o con tipo incorrecto, los vértices vacíos o
 duplicados y las rutas hacia el mismo vértice.
 
-## IMensajeria (propuesta)
+## IMensajeria (implementado)
 
 ```csharp
 void Enviar(string sedeDestino, Mensaje mensaje);
 void SuscribirRecepcion(Action<Mensaje> alRecibir);
 ```
 
-## IGestorPedidos (propuesta)
+## IGestorPedidos (implementado)
 
 ```csharp
 ResultadoPedido RegistrarPedido(string destino, DetallePedido[] detalles);   // aceptado o rechazado con motivo
@@ -83,11 +81,10 @@ Pedido[] ObtenerPendientes();
 Pedido[] ObtenerHistorial();
 ```
 
-## Pendiente de definir
-
-- Campos de `Mensaje` y `ResultadoPedido` (Christian).
-- Formato JSON de cada módulo (cada responsable documenta el suyo).
-- Endpoints REST (Ignacio, cuando existan los módulos).
+Los campos de `Mensaje` y los tipos de mensaje están documentados en
+[`protocolo-mensajes.md`](protocolo-mensajes.md). Los endpoints REST están en
+[`api-endpoints.md`](api-endpoints.md); los formatos de persistencia se validan
+en cada módulo.
 
 ## Persistencia en cada módulo (acordado)
 

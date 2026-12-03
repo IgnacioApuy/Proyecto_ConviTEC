@@ -1,13 +1,21 @@
 using ConviTEC.Core.Configuracion;
 using ConviTEC.Core.Inventarios;
+using ConviTEC.Core.Mensajeria;
 using ConviTEC.Core.Modelo;
 
 namespace ConviTEC.Api.Endpoints;
 
+public record SolicitudUnidades(string? Codigo, int Cantidad);
+
 /// <summary>Endpoints conectados a los módulos reales de inventario, catálogo y ventas.</summary>
 public static class EndpointsReales
 {
-    public static void MapEndpointsReales(this WebApplication app, ConfigSede config)
+    public static void MapEndpointsReales(
+        this WebApplication app,
+        ConfigSede config,
+        Inventario inventarioLocal,
+        CatalogoGlobal catalogoGlobal,
+        SincronizadorInventario? sincronizador)
     {
         app.MapGet("/api/inventario", (Inventario inventario) =>
         {
@@ -25,6 +33,44 @@ public static class EndpointsReales
                 };
             }
             return Results.Ok(resultado);
+        });
+
+        app.MapPost("/api/inventario/unidades", (SolicitudUnidades? solicitud) =>
+        {
+            if (solicitud == null ||
+                string.IsNullOrWhiteSpace(solicitud.Codigo) ||
+                solicitud.Cantidad <= 0)
+            {
+                return Results.BadRequest(new
+                {
+                    error = "Debe indicar un código de producto y una cantidad mayor que cero."
+                });
+            }
+
+            string codigo = solicitud.Codigo.Trim();
+            if (inventarioLocal.BuscarProducto(codigo) == null)
+                return Results.NotFound(new { error = $"El producto '{codigo}' no existe en el inventario local." });
+
+            try
+            {
+                inventarioLocal.IncorporarUnidades(codigo, solicitud.Cantidad);
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+
+            catalogoGlobal.AplicarSincronizacion(
+                config.Codigo,
+                inventarioLocal.ObtenerLineas());
+            sincronizador?.DifundirInventario();
+
+            return Results.Ok(new
+            {
+                codigo,
+                cantidad = inventarioLocal.Existencias(codigo),
+                disponible = inventarioLocal.Disponibilidad(codigo)
+            });
         });
 
         app.MapGet("/api/catalogo", (CatalogoGlobal catalogo) =>

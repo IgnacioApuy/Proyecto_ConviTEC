@@ -173,8 +173,6 @@ await _canalRecepcion.BasicQosAsync(
         }
     }
 
-    // Se implementará en el siguiente paso.
-    
 // Implementación del contrato IMensajeria.
 public void Enviar(string sedeDestino, Mensaje mensaje)
 {
@@ -251,8 +249,6 @@ public async Task EnviarAsync(
 }
 
 
-    // Se implementará en el siguiente paso.
-    
 // Implementación del contrato IMensajeria.
 public void SuscribirRecepcion(
     Action<Mensaje> alRecibir)

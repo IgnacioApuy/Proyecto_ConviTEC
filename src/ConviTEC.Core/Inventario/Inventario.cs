@@ -69,6 +69,11 @@ public class Inventario : IInventario, IPersistible
             if (!_existencias.Buscar(clave, out int actuales))
                 return false;
 
+            if (cantidad > int.MaxValue - actuales)
+                throw new ArgumentOutOfRangeException(
+                    nameof(cantidad),
+                    "La cantidad excede el máximo de existencias permitido.");
+
             _existencias.Actualizar(clave, actuales + cantidad);
             Guardar();
             return true;

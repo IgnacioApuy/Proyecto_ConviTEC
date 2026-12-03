@@ -1,7 +1,9 @@
 # API REST de cada sede
 
 Cada sede publica la misma API en su propio puerto (`config/sede-*.json`).
-Todas las respuestas son JSON. Los datos actuales son **simulados**.
+Todas las respuestas son JSON y provienen de los módulos del Core y de los
+archivos JSON locales de la sede. En el primer inicio, si no hay inventario
+persistido, se agrega el inventario de demostración.
 
 ## Consultas
 
@@ -18,6 +20,20 @@ Todas las respuestas son JSON. Los datos actuales son **simulados**.
 | `GET /api/destinos` | Lista de ubicaciones disponibles como punto de entrega |
 
 ## Operaciones
+
+### `POST /api/inventario/unidades`: incorporar unidades al inventario local
+
+Cuerpo:
+
+```json
+{ "codigo": "P001", "cantidad": 5 }
+```
+
+La cantidad debe ser positiva y el producto debe existir en el inventario de la
+sede. La operación persiste el cambio y actualiza la copia local del catálogo;
+si RabbitMQ está habilitado, difunde el inventario actualizado a las otras sedes.
+Responde `200` con las existencias y disponibilidad actualizadas, `400` si el
+código o la cantidad son inválidos y `404` si el producto no existe localmente.
 
 ### `POST /api/pedidos`: realizar un pedido
 
@@ -45,9 +61,9 @@ Respuestas:
 
 Igual que `GET /api/pedidos/pendientes`.
 
-### `POST /api/entregas/siguiente`: calcular el siguiente punto de entrega
+### `POST /api/entregas/siguiente`: entregar en el siguiente punto
 
-Sin cuerpo. Respuesta:
+Sin cuerpo. Entrega los pedidos del destino alcanzable más cercano y responde:
 
 ```json
 {
@@ -55,16 +71,23 @@ Sin cuerpo. Respuesta:
   "ubicacionActual": "Alajuela",
   "destino": "Heredia",
   "tiempoMinutos": 20,
+  "tiempoTotalMinutos": 20,
   "ruta": ["Alajuela", "Heredia"],
   "pedidos": ["PED-004"],
+  "recorridoTerminado": true,
+  "mensaje": "...",
   "proximaSalida": "2026-11-30T15:00:00-06:00"
 }
 ```
 
-Si no hay entregas pendientes: `{ "hayPendientes": false, "mensaje": "..." }`.
-La ruta se calcula con el grafo de `data/rutas.json`; `proximaSalida` corresponde a la siguiente salida diaria de las 11:00 a. m. o 3:00 p. m.
+Si no hay entregas pendientes alcanzables: `{ "hayPendientes": false, "mensaje": "..." }`.
+La ruta se calcula con el grafo de `data/rutas.json`. `tiempoTotalMinutos`
+acumula los tramos del recorrido; el siguiente punto se recalcula desde cada
+destino visitado. `proximaSalida` indica la siguiente salida diaria de las
+11:00 a. m. o 3:00 p. m.; no modifica el cálculo de las rutas.
 
 ## Notas
 
 - Estados de un pedido: `Pendiente`, `Confirmado`, `Entregado`, `Cancelado`. Un pedido *pendiente de entrega* está `Confirmado`.
 - Cada sede devuelve únicamente sus propios registros, salvo `/api/catalogo`.
+- `GET /api/estadisticas/peores-pedidos` devuelve hasta 10 pedidos entregados en orden de menor rendimiento. Un pedido sin tiempo de traslado se representa con `rendimiento: null`.
