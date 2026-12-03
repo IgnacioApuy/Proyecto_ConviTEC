@@ -42,14 +42,18 @@ async function vistaPendientes(contenedor) {
 }
 
 async function vistaInventario(contenedor) {
-  const inventario = await obtener('/api/inventario');
-  const listado = tabla([
+  let inventario = await obtener('/api/inventario');
+  const columnasInventario = [
     { titulo: 'Código', valor: p => p.codigo },
     { titulo: 'Producto', valor: p => p.nombre },
     { titulo: 'Categoría', valor: p => p.categoria },
     { titulo: 'Precio', clase: 'num', valor: p => colones(p.precio) },
     { titulo: 'Cantidad', clase: 'num', valor: p => p.cantidad }
-  ], inventario);
+  ];
+  const listado = el('div', {});
+  const mostrarInventario = () => listado.replaceChildren(tabla(columnasInventario, inventario));
+  mostrarInventario();
+
   const resultado = el('div', {});
   const producto = el('select', { required: '', 'aria-label': 'Producto' },
     el('option', { value: '' }, 'Seleccione un producto'),
@@ -75,6 +79,15 @@ async function vistaInventario(contenedor) {
             `Inventario actualizado: ${r.datos.cantidad} unidades; ${r.datos.disponible} disponibles.`,
             'ok'
           ));
+          try {
+            inventario = await obtener('/api/inventario');
+            mostrarInventario();
+          } catch {
+            resultado.append(aviso(
+              'Las unidades se agregaron, pero no se pudo actualizar la tabla. Vuelve a cargar la vista.',
+              'aviso'
+            ));
+          }
           producto.value = '';
           cantidad.value = '1';
         } else {
@@ -87,6 +100,7 @@ async function vistaInventario(contenedor) {
       }
     }
   },
+    el('h3', {}, 'Agregar producto'),
     el('label', {}, 'Producto'),
     producto,
     el('label', {}, 'Unidades a incorporar'),
@@ -94,7 +108,7 @@ async function vistaInventario(contenedor) {
     el('div', { class: 'acciones' }, boton),
     resultado);
 
-  contenedor.append(listado, formulario);
+  contenedor.append(el('div', { class: 'inventario-disposicion' }, listado, formulario));
 }
 
 async function vistaCatalogo(contenedor) {
