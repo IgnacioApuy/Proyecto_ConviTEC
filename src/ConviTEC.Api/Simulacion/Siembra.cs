@@ -18,26 +18,4 @@ public static class Siembra
             inventario.AgregarProducto(producto, DatosSimulados.Existencias[i][sede]);
         }
     }
-
-    public static void SembrarVentas(HistorialVentas historial, string codigoSede)
-    {
-        PedidoSim[] entregados = DatosSimulados.PorEstado("Entregado");
-        for (int i = 0; i < entregados.Length; i++)
-        {
-            PedidoSim pedido = entregados[i];
-            var detalles = new DetalleVenta[pedido.Detalles.Length];
-            for (int j = 0; j < detalles.Length; j++)
-            {
-                Detalle d = pedido.Detalles[j];
-                detalles[j] = new DetalleVenta(d.Codigo, d.Nombre, d.Cantidad, d.PrecioUnitario);
-            }
-
-            historial.Registrar(new Venta(
-                pedido.Id,
-                pedido.FechaEntrega ?? pedido.FechaCreacion,
-                codigoSede,
-                pedido.TiempoTrasladoMin ?? 0,
-                detalles));
-        }
-    }
 }

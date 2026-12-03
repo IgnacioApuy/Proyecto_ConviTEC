@@ -1,3 +1,4 @@
+using ConviTEC.Api;
 using ConviTEC.Core.Configuracion;
 using ConviTEC.Core.Persistencia;
 using Microsoft.Extensions.FileProviders;
@@ -9,6 +10,7 @@ using ConviTEC.Core.Modelo;
 using ConviTEC.Core.Pedidos;
 using ConviTEC.Core.Mensajeria;
 using ConviTEC.Core.Rutas;
+using ConviTEC.Core.Entregas;
 
 string raiz;
 ConfigSede config;
@@ -18,6 +20,7 @@ try
     raiz = BuscarRaiz();
     string nombreSede = ObtenerNombreSede(args);
     config = ConfigSede.Cargar(Path.Combine(raiz, "config", $"sede-{nombreSede}.json"));
+    ConfigLocal.Aplicar(raiz, config);
 }
 catch (Exception ex) when (ex is ArgumentException or IOException or InvalidDataException)
 {
@@ -30,7 +33,7 @@ string carpetaDatos = Environment.GetEnvironmentVariable("CONVITEC_DATOS")
 Directory.CreateDirectory(carpetaDatos);
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseUrls($"http://localhost:{config.Puerto}");
+builder.WebHost.UseUrls($"http://0.0.0.0:{config.Puerto}");
 builder.Services.AddSingleton(config);
 IGestorRutas gestorRutas = GestorRutas.Cargar(Path.Combine(raiz, "data", "rutas.json"));
 builder.Services.AddSingleton(gestorRutas);
@@ -116,6 +119,16 @@ builder.Services.AddSingleton<IGestorPedidos>(
 builder.Services.AddSingleton<IInventario>(
     inventario);
 
+var servicioEntregas = new ServicioEntregas(
+gestorPedidos,
+gestorRutas,
+historialVentas,
+config.Codigo,
+config.Nombre,
+persistencia,
+codigo => EndpointsPedidos.NombreProducto(catalogoGlobal, codigo));
+builder.Services.AddSingleton(servicioEntregas);
+
 // Servicios de mensajería distribuida.
 if (mensajeria != null &&
     sincronizador != null &&
@@ -174,8 +187,6 @@ catch (InvalidDataException ex)
 
 if (inventario.CantidadProductos == 0)
     Siembra.SembrarInventario(inventario, config.Nombre);
-if (historialVentas.Cantidad == 0)
-    Siembra.SembrarVentas(historialVentas, config.Codigo);
 
 // El catálogo global siempre refleja el inventario propio de la sede.
 catalogoGlobal.AplicarSincronizacion(config.Codigo, inventario.ObtenerLineas());
@@ -243,7 +254,7 @@ app.MapGet("/api/sede", () => Results.Ok(new
     puerto = config.Puerto
 }));
 app.MapEndpointsReales(config);
-app.MapEndpointsSimulados(config);
+app.MapEndpointsPedidos(config);
 
 Console.WriteLine($"Sede {config.Nombre} ({config.Codigo}) en http://localhost:{config.Puerto}");
 Console.WriteLine($"Datos locales: {carpetaDatos}");
