@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConviTEC · Sedes</title>
+<style>
+:root{--fondo:#f3f6fb;--tarjeta:#fff;--texto:#14213d;--suave:#5b6b82;--borde:#d9e1ee;
+  --ok:#1b9e5a;--mal:#d64545;--acento:#0b3d91}
+@media (prefers-color-scheme:dark){:root{--fondo:#0e1524;--tarjeta:#17223a;--texto:#e8eefb;
+  --suave:#9fb0cc;--borde:#2b3a59;--acento:#6ea8ff}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto)}
+main{max-width:860px;margin:0 auto;padding:28px 20px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+h1{margin:0;font-size:1.6rem;color:var(--acento)}
+.sub{margin:2px 0 0;color:var(--suave)}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:16px;
+  display:flex;flex-direction:column;gap:6px}
+.tarjeta h2{margin:0;font-size:1.1rem;display:flex;align-items:center;gap:8px}
+.tarjeta p{margin:0;color:var(--suave);font-size:.85rem;word-break:break-all}
+.estado{font-size:.8rem;font-weight:600}
+.punto{width:11px;height:11px;border-radius:50%;background:#9aa5b8;flex:none}
+.on .punto{background:var(--ok)} .off .punto{background:var(--mal)}
+.on .estado{color:var(--ok)} .off .estado{color:var(--mal)}
+a.btn,button{margin-top:6px;padding:9px 14px;border:0;border-radius:9px;background:var(--acento);
+  color:#fff;font:inherit;font-weight:600;text-decoration:none;text-align:center;cursor:pointer}
+a.btn:hover,button:hover{opacity:.9}
+.aparte{margin-top:22px}
+.nota{margin-top:18px;color:var(--suave);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>ConviTEC</h1>
+      <p class="sub">Sedes de la cadena. Haz clic en una para abrir su interfaz.</p>
+    </div>
+  </header>
+
+  <section class="rejilla" id="sedes"></section>
+  <section class="rejilla aparte" id="rabbit"></section>
+  <p class="nota">Verde: la sede responde. Rojo: está apagada o no se alcanza. El panel de RabbitMQ solo responde si tiene el plugin de gestión.</p>
+</main>
+
+<script>
+// Por defecto todo apunta a esta PC. Para sedes en otra PC el menu genera el enlace, por ejemplo:
+//   hub.html?sanjose=200.1.2.3&limon=200.1.2.3&rabbit=200.1.2.3
+const p = new URLSearchParams(location.search);
+const base = location.hostname || 'localhost';
+
+const SEDES = [
+  { id: 'liberia',  nombre: 'Liberia',  puerto: 5001 },
+  { id: 'alajuela', nombre: 'Alajuela', puerto: 5002 },
+  { id: 'sanjose',  nombre: 'San José', puerto: 5003 },
+  { id: 'limon',    nombre: 'Limón',    puerto: 5004 }
+].map(s => {
+  s.host = p.get(s.id) || base;
+  s.url = `http://${s.host}:${s.puerto}/`;
+  return s;
+});
+const rabbitUrl = `http://${p.get('rabbit') || base}:15672/`;
+
+function tarjeta(id, titulo, linea, url, textoBoton) {
+  return `<div class="tarjeta" id="t-${id}">
+    <h2><span class="punto"></span>${titulo}</h2>
+    <span class="estado" id="e-${id}">Comprobando…</span>
+    <p>${linea}</p>
+    <a class="btn" href="${url}" target="_blank" rel="noopener">${textoBoton}</a>
+  </div>`;
+}
+
+document.getElementById('sedes').innerHTML =
+  SEDES.map(s => tarjeta(s.id, s.nombre, `${s.host}:${s.puerto}`, s.url, 'Abrir')).join('');
+document.getElementById('rabbit').innerHTML =
+  tarjeta('rabbit', 'RabbitMQ', rabbitUrl, rabbitUrl, 'Panel de gestión');
+
+async function responde(url) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 2500);
+  try { await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: c.signal }); return true; }
+  catch { return false; }
+  finally { clearTimeout(t); }
+}
+
+async function actualizar() {
+  const objetivos = [...SEDES.map(s => ({ id: s.id, url: s.url + 'api/sede' })),
+                     { id: 'rabbit', url: rabbitUrl }];
+  await Promise.all(objetivos.map(async o => {
+    const ok = await responde(o.url);
+    const t = document.getElementById('t-' + o.id);
+    t.classList.remove('on', 'off');
+    t.classList.add(ok ? 'on' : 'off');
+    document.getElementById('e-' + o.id).textContent = ok ? 'En línea' : 'Sin respuesta';
+  }));
+}
+
+actualizar();
+setInterval(actualizar, 3000);
+</script>
+</body>
+</html>
