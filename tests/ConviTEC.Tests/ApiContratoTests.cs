@@ -7,7 +7,7 @@ namespace ConviTEC.Tests;
 
 /// <summary>
 /// Pruebas del contrato de docs/api-endpoints.md sobre la sede de Alajuela.
-/// Deben seguir pasando cuando los datos simulados se reemplacen por los módulos reales.
+/// Verifican los endpoints conectados a los módulos reales.
 /// </summary>
 public class ApiContratoTests : IClassFixture<ApiAlajuela>
 {
