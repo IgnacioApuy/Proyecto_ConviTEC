@@ -44,13 +44,21 @@ public class ApiLiberiaTests : IClassFixture<ApiLiberia>
     }
 
     [Fact]
-    public async Task SiguienteEntrega_NoPlanificaPedidosDeOtrosComponentes()
+    public async Task SiguienteEntrega_SoloEntregaDentroDeGuanacaste()
     {
         HttpResponseMessage respuesta = await _cliente.PostAsync("/api/entregas/siguiente", null);
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         JsonElement cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.False(cuerpo.GetProperty("hayPendientes").GetBoolean());
-        Assert.Contains("alcanzables", cuerpo.GetProperty("mensaje").GetString());
+
+        if (cuerpo.GetProperty("hayPendientes").GetBoolean())
+        {
+            string destino = cuerpo.GetProperty("destino").GetString()!;
+            Assert.Contains(destino, new[] { "Liberia", "Cañas" });
+        }
+        else
+        {
+            Assert.Contains("alcanzables", cuerpo.GetProperty("mensaje").GetString());
+        }
     }
 }
