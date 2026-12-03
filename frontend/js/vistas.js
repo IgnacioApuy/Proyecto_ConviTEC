@@ -104,7 +104,10 @@ async function vistaPeoresPedidos(contenedor) {
     { titulo: 'Destino', valor: p => p.destino },
     { titulo: 'Monto', clase: 'num', valor: p => colones(p.montoTotal) },
     { titulo: 'Traslado', clase: 'num', valor: p => `${p.tiempoTrasladoMin} min` },
-    { titulo: 'Rendimiento', clase: 'num', valor: p => `${colones(p.rendimiento)} / min` }
+    {
+      titulo: 'Rendimiento', clase: 'num',
+      valor: p => p.rendimiento == null ? 'Sin traslado' : `${colones(p.rendimiento)} / min`
+    }
   ], pedidos));
 }
 
@@ -168,6 +171,8 @@ async function vistaRealizarPedido(contenedor) {
           resultado.append(aviso(`${r.datos.mensaje} Monto total: ${colones(r.datos.montoTotal)}.`, 'ok'));
           formulario.reset();
           filas.replaceChildren(crearFila());
+        } else if (r.ok && r.datos?.pendiente) {
+          resultado.append(aviso(`Pedido en recuperación: ${r.datos.motivo}`, 'aviso'));
         } else if (r.ok) {
           resultado.append(aviso(`Pedido rechazado: ${r.datos.motivo}`, 'aviso'));
         } else {
@@ -223,7 +228,7 @@ async function vistaSiguienteEntrega(contenedor) {
         boton.disabled = false;
       }
     }
-  }, 'Calcular siguiente punto de entrega');
+  }, 'Entregar siguiente punto');
 
   contenedor.append(boton, salida);
 }
@@ -239,11 +244,14 @@ function tarjetaEntrega(datos) {
   });
 
   return el('div', { class: 'tarjeta' },
-    el('h3', {}, `Siguiente entrega: ${datos.destino}`),
-    el('p', {}, `Ubicación actual: ${datos.ubicacionActual}`),
+    el('h3', {}, `Entrega realizada en ${datos.destino}`),
+    el('p', {}, `Salida desde: ${datos.ubicacionActual}`),
     el('div', { class: 'ruta' }, paradas),
-    el('p', {}, `Tiempo de traslado: ${datos.tiempoMinutos} min`),
-    el('p', { class: 'secundario' }, `Pedidos a entregar: ${datos.pedidos.join(', ')}`));
+    el('p', {}, `Tiempo del tramo: ${datos.tiempoMinutos} min. Acumulado: ${datos.tiempoTotalMinutos} min`),
+    el('p', { class: 'secundario' }, `Pedidos entregados: ${datos.pedidos.join(', ')}`),
+    datos.recorridoTerminado
+      ? [el('p', { class: 'secundario' }, `Recorrido terminado. Tiempo total: ${datos.tiempoTotalMinutos} min.`)]
+      : []);
 }
 
 // ---------- Menú ----------
