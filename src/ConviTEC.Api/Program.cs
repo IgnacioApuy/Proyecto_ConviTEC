@@ -253,7 +253,11 @@ app.MapGet("/api/sede", () => Results.Ok(new
     nombre = config.Nombre,
     puerto = config.Puerto
 }));
-app.MapEndpointsReales(config);
+app.MapEndpointsReales(
+    config,
+    inventario,
+    catalogoGlobal,
+    sincronizador);
 app.MapEndpointsPedidos(config);
 
 Console.WriteLine($"Sede {config.Nombre} ({config.Codigo}) en http://localhost:{config.Puerto}");

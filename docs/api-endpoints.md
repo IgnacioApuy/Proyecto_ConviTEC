@@ -21,6 +21,20 @@ persistido, se agrega el inventario de demostración.
 
 ## Operaciones
 
+### `POST /api/inventario/unidades`: incorporar unidades al inventario local
+
+Cuerpo:
+
+```json
+{ "codigo": "P001", "cantidad": 5 }
+```
+
+La cantidad debe ser positiva y el producto debe existir en el inventario de la
+sede. La operación persiste el cambio y actualiza la copia local del catálogo;
+si RabbitMQ está habilitado, difunde el inventario actualizado a las otras sedes.
+Responde `200` con las existencias y disponibilidad actualizadas, `400` si el
+código o la cantidad son inválidos y `404` si el producto no existe localmente.
+
 ### `POST /api/pedidos`: realizar un pedido
 
 Cuerpo:

@@ -95,7 +95,7 @@ Importante: las sedes proveedoras solo ponen el stock. Según el enunciado, el t
 | Parte | Estado |
 |---|---|
 | Proyecto base, configuración de sedes y servidor | Listo |
-| Interfaz web (7 consultas y 3 operaciones) | Lista, conectada a la API real |
+| Interfaz web (7 consultas y operaciones de pedidos, entregas e inventario) | Lista, conectada a la API real |
 | API REST | Real, conectada a los módulos del Core |
 | Estructuras propias, inventario, catálogo, ventas y estadísticas | Listo |
 | Pedidos, reservas y cancelaciones | Listo |
@@ -284,12 +284,12 @@ Test-NetConnection localhost -Port 5672     # TcpTestSucceeded : True
 
 El panel de gestión queda en `http://localhost:15672` (usuario `guest`, contraseña `guest`, solo desde la propia máquina). Con las sedes conectadas, en la pestaña **Queues** aparece una cola por sede.
 
-**Usuario propio para conexiones remotas.** `guest` solo acepta conexiones desde la misma máquina, así que para usar dos computadoras hay que crear otro usuario (con Docker, anteponer `docker exec rabbit` a cada comando):
+**Usuario propio para conexiones remotas.** `guest` solo acepta conexiones desde la misma máquina, así que para usar dos computadoras hay que crear otro usuario (con Docker):
 
 ```
-rabbitmqctl add_user convitec NUEVA_CONTRASENA
-rabbitmqctl set_user_tags convitec administrator
-rabbitmqctl set_permissions -p / convitec ".*" ".*" ".*"
+docker exec rabbit rabbitmqctl add_user convitec NUEVA_CONTRASENA
+docker exec rabbit rabbitmqctl set_user_tags convitec administrator
+docker exec rabbit rabbitmqctl set_permissions -p / convitec ".*" ".*" ".*"
 ```
 
 **Firewall de la computadora que aloja RabbitMQ** (PowerShell como administrador):
